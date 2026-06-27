@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Slide Narrator</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background: #0f1117; color: #e0e0e0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 40px 20px; }
+    h1 { font-size: 2rem; font-weight: 700; margin-bottom: 6px; background: linear-gradient(135deg, #6366f1, #a855f7); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .subtitle { color: #888; margin-bottom: 40px; font-size: 0.95rem; }
+    .card { background: #1a1d27; border: 1px solid #2a2d3a; border-radius: 16px; padding: 32px; width: 100%; max-width: 600px; }
+    .drop-zone { border: 2px dashed #3a3d4a; border-radius: 12px; padding: 48px 24px; text-align: center; cursor: pointer; transition: all 0.2s; margin-bottom: 24px; }
+    .drop-zone:hover, .drop-zone.drag-over { border-color: #6366f1; background: #1e2035; }
+    .drop-zone svg { margin-bottom: 12px; opacity: 0.5; }
+    .drop-zone p { color: #888; font-size: 0.9rem; }
+    .drop-zone strong { color: #c0c0c0; }
+    .file-name { color: #6366f1; font-weight: 600; font-size: 0.95rem; margin-top: 8px; }
+    label.field { display: block; margin-bottom: 16px; }
+    label.field span { display: block; font-size: 0.8rem; color: #888; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.05em; }
+    select, input[type=range] { width: 100%; background: #0f1117; border: 1px solid #2a2d3a; border-radius: 8px; color: #e0e0e0; padding: 10px 14px; font-size: 0.95rem; appearance: none; cursor: pointer; }
+    select:focus { outline: none; border-color: #6366f1; }
+    .voice-desc { font-size: 0.8rem; color: #666; margin-top: 4px; }
+    .btn { width: 100%; padding: 14px; background: linear-gradient(135deg, #6366f1, #a855f7); border: none; border-radius: 10px; color: white; font-size: 1rem; font-weight: 600; cursor: pointer; transition: opacity 0.2s; margin-top: 8px; }
+    .btn:hover { opacity: 0.9; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .progress-area { display: none; margin-top: 24px; }
+    .progress-bar-wrap { background: #0f1117; border-radius: 99px; height: 8px; overflow: hidden; margin: 12px 0; }
+    .progress-bar { height: 100%; background: linear-gradient(135deg, #6366f1, #a855f7); border-radius: 99px; transition: width 0.4s; width: 0%; }
+    .status-text { font-size: 0.85rem; color: #888; text-align: center; }
+    .result { display: none; margin-top: 24px; background: #0f1117; border-radius: 12px; padding: 20px; text-align: center; }
+    .result p { color: #888; font-size: 0.85rem; margin-bottom: 12px; }
+    .download-btn { display: inline-block; padding: 12px 28px; background: #22c55e; border-radius: 8px; color: white; font-weight: 600; text-decoration: none; font-size: 0.95rem; transition: opacity 0.2s; }
+    .download-btn:hover { opacity: 0.85; }
+    .error { display: none; margin-top: 16px; background: #2a1a1a; border: 1px solid #7f1d1d; border-radius: 8px; padding: 14px; color: #f87171; font-size: 0.85rem; }
+    input[type=file] { display: none; }
+  </style>
+</head>
+<body>
+  <h1>Slide Narrator</h1>
+  <p class="subtitle">Transforme seus slides em narração em áudio com IA</p>
+
+  <div class="card">
+    <div class="drop-zone" id="dropZone">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#6366f1" stroke-width="1.5">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+        <polyline points="14 2 14 8 20 8"/>
+        <line x1="12" y1="18" x2="12" y2="12"/>
+        <line x1="9" y1="15" x2="15" y2="15"/>
+      </svg>
+      <p><strong>Arraste o arquivo aqui</strong></p>
+      <p>ou clique para selecionar</p>
+      <p class="file-name" id="fileName"></p>
+      <input type="file" id="fileInput" accept=".pdf,.pptx">
+    </div>
+
+    <label class="field">
+      <span>Voz</span>
+      <select id="voiceSelect">
+        <option value="nova">nova — Feminina jovem (recomendada)</option>
+        <option value="shimmer">shimmer — Feminina calorosa</option>
+        <option value="alloy">alloy — Neutra e clara</option>
+        <option value="echo">echo — Masculina suave</option>
+        <option value="fable">fable — Expressiva</option>
+        <option value="onyx">onyx — Masculina grave</option>
+      </select>
+    </label>
+
+    <button class="btn" id="generateBtn" disabled>Gerar Narração</button>
+
+    <div class="progress-area" id="progressArea">
+      <div class="progress-bar-wrap"><div class="progress-bar" id="progressBar"></div></div>
+      <p class="status-text" id="statusText">Processando...</p>
+    </div>
+
+    <div class="result" id="result">
+      <p id="resultInfo"></p>
+      <a class="download-btn" id="downloadBtn" href="#">Baixar MP3</a>
+    </div>
+
+    <div class="error" id="errorBox"></div>
+  </div>
+
+  <script>
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const fileName = document.getElementById('fileName');
+    const generateBtn = document.getElementById('generateBtn');
+    const progressArea = document.getElementById('progressArea');
+    const progressBar = document.getElementById('progressBar');
+    const statusText = document.getElementById('statusText');
+    const result = document.getElementById('result');
+    const resultInfo = document.getElementById('resultInfo');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const errorBox = document.getElementById('errorBox');
+    let selectedFile = null;
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+    dropZone.addEventListener('drop', e => {
+      e.preventDefault();
+      dropZone.classList.remove('drag-over');
+      handleFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener('change', () => handleFile(fileInput.files[0]));
+
+    function handleFile(file) {
+      if (!file) return;
+      selectedFile = file;
+      fileName.textContent = file.name;
+      generateBtn.disabled = false;
+      result.style.display = 'none';
+      errorBox.style.display = 'none';
+    }
+
+    generateBtn.addEventListener('click', async () => {
+      if (!selectedFile) return;
+
+      generateBtn.disabled = true;
+      progressArea.style.display = 'block';
+      result.style.display = 'none';
+      errorBox.style.display = 'none';
+      progressBar.style.width = '10%';
+      statusText.textContent = 'Enviando arquivo...';
+
+      const formData = new FormData();
+      formData.append('file', selectedFile);
+      formData.append('voice', document.getElementById('voiceSelect').value);
+
+      try {
+        progressBar.style.width = '30%';
+        statusText.textContent = 'Gerando narração com IA...';
+
+        const response = await fetch('/generate', { method: 'POST', body: formData });
+        const data = await response.json();
+
+        if (!response.ok) throw new Error(data.error || 'Erro ao processar');
+
+        progressBar.style.width = '100%';
+        statusText.textContent = 'Concluido!';
+
+        resultInfo.textContent = `${data.slides} slides processados`;
+        downloadBtn.href = '/download/' + data.filename;
+        downloadBtn.download = data.filename;
+        result.style.display = 'block';
+      } catch (err) {
+        errorBox.textContent = 'Erro: ' + err.message;
+        errorBox.style.display = 'block';
+        progressArea.style.display = 'none';
+      } finally {
+        generateBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+python-pptx
+openai
+elevenlabs
+python-dotenv
+rich
+flask
+gunicorn
+pymupdf
